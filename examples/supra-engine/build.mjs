@@ -54,7 +54,7 @@ const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 // ---------- extents and camera ----------
 const EX = M.EXPLODE;
 const box = [];
-for (let a = 0; a < 360; a += 10) for (const z of [-70, 144]) box.push([102 * Math.cos((a * Math.PI) / 180), 102 * Math.sin((a * Math.PI) / 180), z]);
+for (let a = 0; a < 360; a += 10) for (const z of [-70, 144]) box.push([104 * Math.cos((a * Math.PI) / 180), 104 * Math.sin((a * Math.PI) / 180), z]);
 export const P = k.fitProjection(box, WIDTH, HEIGHT, { pad: 18, azimuth: AZIMUTH, elevation: ELEVATION });
 export const R = A.recorder(P);
 export const T = turning(P, { recorder: R });
@@ -75,6 +75,7 @@ const camEx = T.group("cam.ex", { parent: head, hinge: { point: [0, -M.CAM_Y, M.
 const cover = T.group("cover", { parent: head, slide: { direction: [0, 0, 1], travel: EX.cover } });
 const intake = T.group("intake", { parent: head, slide: { direction: [0, 1, 0], travel: EX.intake } });
 const exhaust = T.group("exhaust", { parent: head, slide: { direction: [0, -1, 0], travel: EX.exhaust } });
+const exlow = T.group("exlow", { parent: engine, slide: { direction: [0, 0, -1], travel: EX.exlow } });
 const boost = T.group("boost", { parent: head, slide: { direction: [0, 0, 1], travel: EX.boost } });
 const pan = T.group("pan", { parent: engine, slide: { direction: [0, 0, -1], travel: EX.pan } });
 const live = T.layer("engine");
@@ -145,8 +146,8 @@ T.prism({ name: "block.deckrail", ...E, F: X(XL - 3.2, 0, 0), polygon: [[BORE_WA
 
 {
   const yw = -CRANKCASE_Y - WALL_T;
-  T.prism({ name: "block.filterboss", ...E, F: X(-5, 0, 0), polygon: [[yw - 3.2, 2], [yw, 2], [yw, 8], [yw - 3.2, 8]], s0: 0, s1: 10, ...blockMat, bevel: 0.3 });
-  T.round({ name: "block.filter", ...E, F: Z(0, yw - 5.4), s0: -9, s1: 1.95, r: 4.6, tone: "hi", crease: "lo", material: "copper", details: { seams: [-8, 0.6], ribs: { s0: -8, s1: 0.6, count: 36, seams: true, tone: "lo" } } });
+  T.prism({ name: "block.filterboss", ...E, F: X(-65, 0, 0), polygon: [[yw - 3.2, 2], [yw, 2], [yw, 8], [yw - 3.2, 8]], s0: 0, s1: 10, ...blockMat, bevel: 0.3 });
+  T.round({ name: "block.filter", ...E, F: Z(-60, yw - 5.4), s0: -9, s1: 1.95, r: 4.6, tone: "hi", crease: "lo", material: "copper", details: { seams: [-8, 0.6], ribs: { s0: -8, s1: 0.6, count: 36, seams: true, tone: "lo" } } });
 }
 
 // ---------- crankshaft ----------
@@ -311,10 +312,6 @@ for (const [j, xc] of [[1, -34], [2, 34]]) {
     // outlet block on the compressor scroll (exhaust group: it stays with the turbo)
     T.prism({ name: `turbo.${j + 1}.outlet`, group: exhaust, layer: live, plan: { x: TC[0] - 3.6, y: y0 - 3.4, w: 7.2, d: 6.8, r: 1 }, z: top, h: 3, steps: 3, tone: "mid", crease: "lo", material: "steel", bevel: 0.3, details: { dots: [[-2.4, -2.2], [2.4, 2.2]].map(([a, b]) => ({ at: [top + 3, TC[0] + a, y0 + b], normal: [0, 0, 1], size: 0.4 })) } });
     pipe(`boost.riser.${j + 1}`, Z(TC[0], y0), top + 3, RUN.z - H, { details: { seams: [top + 4.2] } });
-    // cone filter on the compressor inlet
-    const face = TC[1] - 16;
-    T.round({ name: `turbo.${j + 1}.filter`, group: exhaust, layer: live, F: FR([TC[0], face, TC[2]], [0, -1, 0], [0, 0, 1]), s0: 0, s1: 9, r: [5.4, 7], tone: "mid", crease: "lo", material: "rubber", details: { ribs: { s0: 1.4, s1: 8, count: 48, seams: true, tone: "lo" } } });
-    T.round({ name: `turbo.${j + 1}.filtercap`, group: exhaust, layer: live, F: FR([TC[0], face, TC[2]], [0, -1, 0], [0, 0, 1]), s0: 9, s1: 10.2, r: 7, tone: "hi", material: "steel", details: { bolts: [{ s: 10.2, r: 0, count: 1, size: 0.6 }] } });
     elbow(`boost.elbow.${j + 1}`, TC[0], y0, RUN.z);
   }
   const yRun = TURBO_AT[0][1] - 13.6;
@@ -338,6 +335,69 @@ for (const [j, xc] of [[1, -34], [2, 34]]) {
   pipe("boost.pipe.throttle", X(0, yT, RUN.z), XF + H, HEAD.x0 - 6, { r: 3.4, details: { seams: [XF + H + 1.2] } });
   // blow-off valve on top of the last elbow
   T.round({ name: "boost.bov", ...BO, F: Z(XF, yT), s0: RUN.z + H, s1: RUN.z + H + 4.4, r: 2.4, tone: "hi", crease: "lo", material: "brass", details: { seams: [RUN.z + H + 1.4], bolts: [{ s: RUN.z + H + 4.4, r: 0, count: 1, size: 0.5 }] } });
+}
+
+// ---------- air intake: airbox with filter, air-flow meter and snorkel, ducts to both compressors ----------
+// Fresh air comes in through the snorkel, is filtered in the airbox, passes the air-flow meter and
+// splits into two ducts that turn into each compressor's axial inlet. It travels with the turbos.
+{
+  const AI = { group: exhaust, layer: live };
+  const H = 4;
+  const R = 3.6;
+  const yE = TURBO_AT[0][1] - 16 - 4.4 - H; // elbow centre in front of each compressor inlet
+  const zA = TURBO_AT[0][2];
+  const BOX = { x0: -13, x1: 13, y0: yE - 6, y1: yE + 6, z0: zA - 7.3, z1: zA + 6.7 };
+  for (const [j, TC] of TURBO_AT.entries()) {
+    const face = TC[1] - 16;
+    T.round({ name: `air.inlet.${j + 1}`, ...AI, F: Y(TC[0], 0, zA), s0: yE + H, s1: face, r: R, tone: "hi", crease: "lo", material: "rubber", details: { seams: [face - 1.2, yE + H + 1.2] } });
+    T.prism({ name: `air.elbow.${j + 1}`, ...AI, plan: { x: TC[0] - H, y: yE - H, w: 2 * H, d: 2 * H, r: 1.4 }, z: zA - H, h: 2 * H, steps: 3, tone: "mid", crease: "lo", material: "rubber", bevel: 0.4, details: { seams: [zA - H + 1.4, zA + H - 1.4] } });
+    const side = Math.sign(TC[0]);
+    const a = side * BOX.x1;
+    const b = TC[0] - side * H;
+    T.round({ name: `air.duct.${j + 1}`, ...AI, F: X(0, yE, zA), s0: Math.min(a, b), s1: Math.max(a, b), r: R, tone: "hi", crease: "lo", material: "rubber", details: { seams: [Math.min(a, b) + 1.2, Math.max(a, b) - 1.2] } });
+  }
+  T.prism({ name: "air.box", ...AI, plan: { x: BOX.x0, y: BOX.y0, w: BOX.x1 - BOX.x0, d: BOX.y1 - BOX.y0, r: 2.2 }, z: BOX.z0, h: BOX.z1 - BOX.z0 - 2, steps: 3, tone: "mid", crease: "lo", material: "rubber", bevel: 0.6, details: { seams: [BOX.z0 + 2] } });
+  const clips = [[BOX.x0 + 4, BOX.y0], [BOX.x1 - 4, BOX.y0], [BOX.x0 + 4, BOX.y1], [BOX.x1 - 4, BOX.y1]];
+  T.prism({ name: "air.lid", ...AI, plan: { x: BOX.x0 + 0.4, y: BOX.y0 + 0.4, w: BOX.x1 - BOX.x0 - 0.8, d: BOX.y1 - BOX.y0 - 0.8, r: 2 }, z: BOX.z1 - 2, h: 2, steps: 3, tone: "hi", crease: "lo", material: "gunmetal", bevel: 0.4, details: { dots: clips.map(([x, y]) => ({ at: [BOX.z1 - 1, x, y], normal: [0, Math.sign(y - yE), 0], size: 0.55 })) } });
+  // air-flow meter and snorkel on the airbox's outer face
+  const yo = BOX.y0;
+  T.round({ name: "air.meter", ...AI, F: Y(0, 0, zA), s0: yo - 5, s1: yo, r: 4.4, tone: "hi", crease: "lo", material: "steel", details: { seams: [yo - 4, yo - 1] } });
+  T.prism({ name: "air.meter.plug", ...AI, plan: { x: -1.8, y: yo - 3.8, w: 3.6, d: 2.6, r: 0.6 }, z: zA + 4.4, h: 1.8, steps: 2, tone: "mid", material: "rubber", bevel: 0.2 });
+  T.round({ name: "air.snorkel", ...AI, F: Y(0, 0, zA), s0: yo - 9, s1: yo - 5, r: [6, 4.4], tone: "hi", crease: "lo", material: "rubber", details: { seams: [yo - 8] } });
+}
+
+// ---------- exhaust: turbine outlets → downpipes → catalyst → silencer → tailpipe ----------
+// Each turbine housing has an outlet block tangent to its underside; a downpipe drops from it into an
+// elbow low on the exhaust side. The two flows join, turn outward, pass the catalytic converter and the
+// silencer, and leave through the tailpipe past the flywheel. The lower run drops away in the explode.
+{
+  const XL_ = { group: exlow, layer: live };
+  const H = 4;
+  const R = 3;
+  const zR = 14;
+  const yR = TURBO_AT[0][1];
+  const yC = yR - 16.4;
+  const pipe = (name, F, s0, s1, extra = {}) => T.round({ name, ...XL_, F, s0, s1, r: R, tone: "mid", crease: "lo", material: "gunmetal", ...extra });
+  const elbow = (name, x, y) => T.prism({ name, ...XL_, plan: { x: x - H, y: y - H, w: 2 * H, d: 2 * H, r: 1.4 }, z: zR - H, h: 2 * H, steps: 3, tone: "mid", crease: "lo", material: "gunmetal", bevel: 0.4, details: { seams: [zR - H + 1.4, zR + H - 1.4] } });
+  for (const [j, TC] of TURBO_AT.entries()) {
+    const bottom = TC[2] - TURBO_R;
+    T.prism({ name: `turbo.${j + 1}.exit`, group: exhaust, layer: live, plan: { x: TC[0] - 3.8, y: yR - 3.8, w: 7.6, d: 7.6, r: 1 }, z: bottom - 3, h: 3, steps: 3, tone: "mid", crease: "lo", material: "copper", bevel: 0.3, details: { dots: [[-2.6, -2.6], [2.6, 2.6], [-2.6, 2.6], [2.6, -2.6]].map(([a, b]) => ({ at: [bottom - 3, TC[0] + a, yR + b], normal: [0, 0, -1], size: 0.4 })) } });
+    pipe(`exhaust.down.${j + 1}`, Z(TC[0], yR), zR + H, bottom - 3, { details: { seams: [bottom - 4.4, zR + H + 1.4] } });
+    elbow(`exhaust.elbow.${j + 1}`, TC[0], yR);
+  }
+  const [x1, x2] = TURBO_AT.map((TC) => TC[0]);
+  pipe("exhaust.join", X(0, yR, zR), x1 + H, x2 - H, { details: { seams: [x1 + H + 1.4, x2 - H - 1.4] } });
+  pipe("exhaust.out", Y(x2, 0, zR), yC + H, yR - H);
+  elbow("exhaust.elbow.out", x2, yC);
+  const C0 = x2 + H;
+  T.round({ name: "exhaust.cat.in", ...XL_, F: X(0, yC, zR), s0: C0, s1: C0 + 4, r: [R, 5.6], tone: "hi", crease: "lo", material: "steel" });
+  T.round({ name: "exhaust.cat", ...XL_, F: X(0, yC, zR), s0: C0 + 4, s1: C0 + 15, r: 5.6, tone: "hi", crease: "lo", material: "steel", details: { seams: [C0 + 5.2, C0 + 13.8], ribs: { s0: C0 + 5.2, s1: C0 + 13.8, count: 28, seams: true, tone: "lo" } } });
+  T.round({ name: "exhaust.cat.out", ...XL_, F: X(0, yC, zR), s0: C0 + 15, s1: C0 + 19, r: [5.6, R], tone: "hi", crease: "lo", material: "steel" });
+  const M0 = C0 + 22;
+  pipe("exhaust.mid", X(0, yC, zR), C0 + 19, M0);
+  T.round({ name: "exhaust.silencer", ...XL_, F: X(0, yC, zR), s0: M0, s1: M0 + 20, r: 7.2, tone: "hi", crease: "lo", material: "chrome", details: { seams: [M0 + 1.4, M0 + 18.6] } });
+  pipe("exhaust.tail", X(0, yC, zR), M0 + 20, M0 + 27, { r: 2.4 });
+  T.round({ name: "exhaust.tip", ...XL_, F: X(0, yC, zR), s0: M0 + 27, s1: M0 + 31, r: 3.2, tone: "hi", crease: "lo", material: "chrome", details: { seams: [M0 + 30.2] } });
 }
 
 // ---------- oil pan ----------
@@ -380,7 +440,7 @@ const body = k.plateHtml({
     { mark: "lit", label: "Il cilindro in fase di scoppio e la sua bobina" },
     { mark: "raised", label: "In azzurro: turbo e condotti in pressione" },
   ],
-  caption: "Un sei cilindri in linea da 3,0 litri del tipo 2JZ-GTE: alesaggio e corsa 86 × 86 mm, bielle da 142 mm, ordine di scoppio 1-5-3-6-2-4. Le sei manovelle sono sfasate di 120°, quindi un cilindro scoppia ogni terzo di giro; gli alberi a camme girano a metà velocità dell'albero motore. Sovralimentazione con due turbo sequenziali: il primo inizia a spingere verso 1.800 giri, il secondo entra verso 4.000; l'aria compressa passa dall'intercooler frontale alla farfalla, fino a circa 0,8 bar (valori di serie indicativi). Il lato aspirazione del basamento è sezionato per mostrare il manovellismo; il moto è rallentato cinquanta volte.",
+  caption: "Un sei cilindri in linea da 3,0 litri del tipo 2JZ-GTE: alesaggio e corsa 86 × 86 mm, bielle da 142 mm, ordine di scoppio 1-5-3-6-2-4. Le sei manovelle sono sfasate di 120°, quindi un cilindro scoppia ogni terzo di giro; gli alberi a camme girano a metà velocità dell'albero motore. Sovralimentazione con due turbo sequenziali: il primo inizia a spingere verso 1.800 giri, il secondo entra verso 4.000; l'aria entra dalla presa, passa il filtro e il debimetro e si divide verso i due compressori; compressa, attraversa l'intercooler frontale e arriva alla farfalla, fino a circa 0,8 bar (valori di serie indicativi). I gas di scarico escono dalle turbine nei downpipe, si uniscono e passano catalizzatore e silenziatore prima del terminale. Il lato aspirazione del basamento è sezionato per mostrare il manovellismo; il moto è rallentato cinquanta volte.",
   body: `<style>${CSS}</style>${stage}`,
 });
 const page = k.pageHtml({ title: "Motore sei in linea biturbo (tipo 2JZ)", theme, body, script: turnScript() + (verify ? `window.__isoVerify = ${JSON.stringify(out.verify)};\n` : "") + LIVE, width: 720 });
