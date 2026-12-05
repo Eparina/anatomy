@@ -1,0 +1,5 @@
+.se-stage{touch-action:pan-y;cursor:grab;outline:none;border-radius:8px}
+.se-stage:focus-visible{outline:1px solid var(--anatomy-muted);outline-offset:6px}
+.se-stage[data-drag]{cursor:grabbing}
+.se-stage .iso-live [data-fire],.se-stage .iso-live [data-fire][data-mat]{--anatomy-shade-0:#7a3c16;--anatomy-shade-1:#a4521c;--anatomy-shade-2:#cf6f22;--anatomy-shade-3:#ec9135;--anatomy-top:#ffc47a;--tn-0:#7a3c16;--tn-1:#a4521c;--tn-2:#cf6f22;--tn-3:#ec9135;--tn-4:#ffc47a}
+.iso[data-theme="light"] .se-stage .iso-live [data-fire][data-mat]{--anatomy-shade-0:#b4521a;--anatomy-shade-1:#cf6a22;--anatomy-shade-2:#e5863a;--anatomy-shade-3:#f2a25a;--anatomy-top:#ffd3a0;--tn-0:#b4521a;--tn-1:#cf6a22;--tn-2:#e5863a;--tn-3:#f2a25a;--tn-4:#ffd3a0}
