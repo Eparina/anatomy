@@ -32,7 +32,7 @@ export const CAM_NOSE = CAM_LIFT + 1.6;
 export const CAM_SHAFT_R = 2;
 export const CAM_Z = HEAD_TOP + CAM_NOSE + 0.5;
 export const CAM_PULLEY_R = 6.6;
-export const EXPLODE = { cover: 20, head: 24, intake: 30, exhaust: 30, pan: 22 };
+export const EXPLODE = { cover: 20, head: 24, intake: 30, exhaust: 30, pan: 18 };
 // valve timing: the lobe nose points straight down at peak lift
 const D = Math.PI / 180;
 export const camPhase = (i, side) => {
@@ -65,7 +65,7 @@ export function follow(values) {
   out.head = 24 * ramp(0.2, 0.6);
   out.intake = 30 * ramp(0.45, 0.85);
   out.exhaust = 30 * ramp(0.45, 0.85);
-  out.pan = 22 * ramp(0.6, 1);
+  out.pan = 18 * ramp(0.6, 1);
   return out;
 }
 export const followSource = () => `const follow = ${follow.toString()};`;

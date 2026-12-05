@@ -111,7 +111,7 @@ const J_R = M.JOURNAL_R;
 const CRANKCASE_Y = 18.4;
 const BORE_WALL_Y = BORE_R + 0.6;
 const WALL_T = 2;
-const SKIRT_Z0 = -14;
+const SKIRT_Z0 = -19;
 const LEDGE_Z = 22;
 const blockMat = { tone: "mid", crease: "lo", material: "gunmetal" };
 for (const [j, x] of MAINS.entries()) {
