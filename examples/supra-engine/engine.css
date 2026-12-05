@@ -3,3 +3,5 @@
 .se-stage[data-drag]{cursor:grabbing}
 .se-stage .iso-live [data-fire],.se-stage .iso-live [data-fire][data-mat]{--anatomy-shade-0:#7a3c16;--anatomy-shade-1:#a4521c;--anatomy-shade-2:#cf6f22;--anatomy-shade-3:#ec9135;--anatomy-top:#ffc47a;--tn-0:#7a3c16;--tn-1:#a4521c;--tn-2:#cf6f22;--tn-3:#ec9135;--tn-4:#ffc47a}
 .iso[data-theme="light"] .se-stage .iso-live [data-fire][data-mat]{--anatomy-shade-0:#b4521a;--anatomy-shade-1:#cf6a22;--anatomy-shade-2:#e5863a;--anatomy-shade-3:#f2a25a;--anatomy-top:#ffd3a0;--tn-0:#b4521a;--tn-1:#cf6a22;--tn-2:#e5863a;--tn-3:#f2a25a;--tn-4:#ffd3a0}
+.se-stage .iso-live [data-boost],.se-stage .iso-live [data-boost][data-mat]{--anatomy-shade-0:#123a5e;--anatomy-shade-1:#17507f;--anatomy-shade-2:#1f6aa3;--anatomy-shade-3:#2f86c4;--anatomy-top:#6fb6e8;--tn-0:#123a5e;--tn-1:#17507f;--tn-2:#1f6aa3;--tn-3:#2f86c4;--tn-4:#6fb6e8}
+.iso[data-theme="light"] .se-stage .iso-live [data-boost][data-mat]{--anatomy-shade-0:#2a6fa8;--anatomy-shade-1:#3c86c0;--anatomy-shade-2:#58a0d4;--anatomy-shade-3:#7db8e2;--anatomy-top:#b9dcf4;--tn-0:#2a6fa8;--tn-1:#3c86c0;--tn-2:#58a0d4;--tn-3:#7db8e2;--tn-4:#b9dcf4}

@@ -54,7 +54,7 @@ const rect = (x0, y0, x1, y1) => [[x0, y0], [x1, y0], [x1, y1], [x0, y1]];
 // ---------- extents and camera ----------
 const EX = M.EXPLODE;
 const box = [];
-for (let a = 0; a < 360; a += 10) for (const z of [-70, 144]) box.push([96 * Math.cos((a * Math.PI) / 180), 96 * Math.sin((a * Math.PI) / 180), z]);
+for (let a = 0; a < 360; a += 10) for (const z of [-70, 144]) box.push([102 * Math.cos((a * Math.PI) / 180), 102 * Math.sin((a * Math.PI) / 180), z]);
 export const P = k.fitProjection(box, WIDTH, HEIGHT, { pad: 18, azimuth: AZIMUTH, elevation: ELEVATION });
 export const R = A.recorder(P);
 export const T = turning(P, { recorder: R });
@@ -75,6 +75,7 @@ const camEx = T.group("cam.ex", { parent: head, hinge: { point: [0, -M.CAM_Y, M.
 const cover = T.group("cover", { parent: head, slide: { direction: [0, 0, 1], travel: EX.cover } });
 const intake = T.group("intake", { parent: head, slide: { direction: [0, 1, 0], travel: EX.intake } });
 const exhaust = T.group("exhaust", { parent: head, slide: { direction: [0, -1, 0], travel: EX.exhaust } });
+const boost = T.group("boost", { parent: head, slide: { direction: [0, 0, 1], travel: EX.boost } });
 const pan = T.group("pan", { parent: engine, slide: { direction: [0, 0, -1], travel: EX.pan } });
 const live = T.layer("engine");
 T.stack(["back", "engine"]);
@@ -278,14 +279,65 @@ for (let i = 0; i < CYL.length; i++) {
   T.round({ name: `exhaust.pipe.${i + 1}`, ...EXH, F: FR(from, dir, [1, 0, 0]), s0: 0, s1: length, r: 2.6, tone: "mid", crease: "lo", material: "gunmetal" });
 }
 const TURBO_R = 8.6;
+const TURBO_AT = [];
 for (const [j, xc] of [[1, -34], [2, 34]]) {
   const logX = j === 1 ? [CYL[0] - 4, -3] : [3, CYL[5] + 4];
   T.round({ name: `exhaust.log.${j}`, ...EXH, F: X(0, COLLECT.y, COLLECT.z), s0: logX[0], s1: logX[1], r: COLLECT.r, tone: "mid", crease: "lo", material: "gunmetal", details: { seams: [logX[0] + 1.2, logX[1] - 1.2] } });
   const TC = [xc, COLLECT.y, COLLECT.z - COLLECT.r - 4 - TURBO_R];
+  TURBO_AT.push(TC);
   T.round({ name: `turbo.${j}.stub`, ...EXH, F: Z(xc, COLLECT.y), s0: TC[2] + TURBO_R + 0.05, s1: COLLECT.z - COLLECT.r - 0.05, r: 2.6, tone: "mid", material: "gunmetal" });
   T.round({ name: `turbo.${j}.hot`, ...EXH, F: Y(xc, COLLECT.y, TC[2]), s0: -4, s1: 4, r: TURBO_R, tone: "mid", crease: "lo", material: "copper", details: { seams: [-2.8, 2.8] } });
   T.round({ name: `turbo.${j}.core`, ...EXH, F: Y(xc, COLLECT.y, TC[2]), s0: -9, s1: -4, r: 5, tone: "mid", material: "steel", details: { seams: [-6.5] } });
   T.round({ name: `turbo.${j}.cold`, ...EXH, F: Y(xc, COLLECT.y, TC[2]), s0: -16, s1: -9, r: 8.2, tone: "hi", crease: "lo", material: "steel", details: { seams: [-10.4], bolts: [{ s: -16, r: 0, count: 1, size: 0.6 }, { s: -16, r: 5.6, count: 8, size: 0.4, tone: "lo" }] } });
+}
+
+// ---------- boost: compressor outlets → charge pipe → front intercooler → throttle ----------
+// Each compressor housing (axis along y) carries an outlet block tangent to its top. A riser climbs from
+// each block into a silicone elbow; one charge pipe runs forward along the exhaust side, crosses the
+// front of the engine through the intercooler and turns into the throttle body. The whole run lifts off
+// as one assembly in the exploded view. Air enters each compressor axially through a cone filter.
+{
+  const BO = { group: boost, layer: live };
+  const COLD_R = 8.2;
+  const RUN = { y: -38, z: PLENUM.z, r: 2.9 };
+  const H = 4; // elbow half size
+  const IC = { x0: -98, x1: -88, y: 20, z0: RUN.z - 12, z1: RUN.z + 12 };
+  const xc = (j) => TURBO_AT[j][0];
+  const elbow = (name, x, y, z, extra = {}) => T.prism({ name, ...BO, plan: { x: x - H, y: y - H, w: 2 * H, d: 2 * H, r: 1.4 }, z: z - H, h: 2 * H, steps: 3, tone: "mid", crease: "lo", material: "rubber", bevel: 0.4, details: { seams: [z - H + 1.4, z + H - 1.4] }, ...extra });
+  const pipe = (name, F, s0, s1, extra = {}) => T.round({ name, ...BO, F, s0, s1, r: RUN.r, tone: "hi", crease: "lo", material: "steel", ...extra });
+  for (const [j, TC] of TURBO_AT.entries()) {
+    const top = TC[2] + COLD_R;
+    const y0 = TC[1] - 13.6;
+    // outlet block on the compressor scroll (exhaust group: it stays with the turbo)
+    T.prism({ name: `turbo.${j + 1}.outlet`, group: exhaust, layer: live, plan: { x: TC[0] - 3.6, y: y0 - 3.4, w: 7.2, d: 6.8, r: 1 }, z: top, h: 3, steps: 3, tone: "mid", crease: "lo", material: "steel", bevel: 0.3, details: { dots: [[-2.4, -2.2], [2.4, 2.2]].map(([a, b]) => ({ at: [top + 3, TC[0] + a, y0 + b], normal: [0, 0, 1], size: 0.4 })) } });
+    pipe(`boost.riser.${j + 1}`, Z(TC[0], y0), top + 3, RUN.z - H, { details: { seams: [top + 4.2] } });
+    // cone filter on the compressor inlet
+    const face = TC[1] - 16;
+    T.round({ name: `turbo.${j + 1}.filter`, group: exhaust, layer: live, F: FR([TC[0], face, TC[2]], [0, -1, 0], [0, 0, 1]), s0: 0, s1: 9, r: [5.4, 7], tone: "mid", crease: "lo", material: "rubber", details: { ribs: { s0: 1.4, s1: 8, count: 48, seams: true, tone: "lo" } } });
+    T.round({ name: `turbo.${j + 1}.filtercap`, group: exhaust, layer: live, F: FR([TC[0], face, TC[2]], [0, -1, 0], [0, 0, 1]), s0: 9, s1: 10.2, r: 7, tone: "hi", material: "steel", details: { bolts: [{ s: 10.2, r: 0, count: 1, size: 0.6 }] } });
+    elbow(`boost.elbow.${j + 1}`, TC[0], y0, RUN.z);
+  }
+  const yRun = TURBO_AT[0][1] - 13.6;
+  // between the two turbo elbows, and from the front one to the corner elbow
+  pipe("boost.pipe.mid", X(0, yRun, RUN.z), xc(0) + H, xc(1) - H, { details: { seams: [xc(0) + H + 1.4, xc(1) - H - 1.4] } });
+  const XF = (IC.x0 + IC.x1) / 2;
+  pipe("boost.pipe.front", X(0, yRun, RUN.z), XF + H, xc(0) - H, { details: { seams: [XF + H + 1.4, xc(0) - H - 1.4] } });
+  elbow("boost.elbow.corner", XF, yRun, RUN.z);
+  pipe("boost.pipe.in", Y(XF, 0, RUN.z), yRun + H, -IC.y, { details: { seams: [yRun + H + 1.4, -IC.y - 1.4] } });
+  // intercooler: two end tanks and a finned core
+  const icPoly = rect(IC.x0, IC.z0, IC.x1, IC.z1);
+  const YF = (y) => ({ o: [0, y, 0], a: [0, 1, 0], u: [1, 0, 0], v: [0, 0, 1] });
+  const fins = Array.from({ length: 27 }, (_, i) => -IC.y + 5.5 + (i * (2 * IC.y - 11)) / 26);
+  T.prism({ name: "boost.ic.tank.a", ...BO, F: YF(0), polygon: [[IC.x0 + 1, IC.z0 - 1], [IC.x1 - 1, IC.z0 - 1], [IC.x1 - 1, IC.z1 + 1], [IC.x0 + 1, IC.z1 + 1]], s0: -IC.y, s1: -IC.y + 4, tone: "mid", crease: "lo", material: "steel", bevel: 0.4, details: { seams: [-IC.y + 1.2] } });
+  T.prism({ name: "boost.ic.core", ...BO, F: YF(0), polygon: icPoly, s0: -IC.y + 4, s1: IC.y - 4, tone: "hi", crease: "lo", material: "gunmetal", bevel: 0.3, details: { seams: fins } });
+  T.prism({ name: "boost.ic.tank.b", ...BO, F: YF(0), polygon: [[IC.x0 + 1, IC.z0 - 1], [IC.x1 - 1, IC.z0 - 1], [IC.x1 - 1, IC.z1 + 1], [IC.x0 + 1, IC.z1 + 1]], s0: IC.y - 4, s1: IC.y, tone: "mid", crease: "lo", material: "steel", bevel: 0.4, details: { seams: [IC.y - 1.2] } });
+  // out of the intercooler, round the corner, into the throttle body
+  const yT = PLENUM.y;
+  pipe("boost.pipe.out", Y(XF, 0, RUN.z), IC.y, yT - H, { details: { seams: [IC.y + 1.4, yT - H - 1.4] } });
+  elbow("boost.elbow.throttle", XF, yT, RUN.z);
+  pipe("boost.pipe.throttle", X(0, yT, RUN.z), XF + H, HEAD.x0 - 6, { r: 3.4, details: { seams: [XF + H + 1.2] } });
+  // blow-off valve on top of the last elbow
+  T.round({ name: "boost.bov", ...BO, F: Z(XF, yT), s0: RUN.z + H, s1: RUN.z + H + 4.4, r: 2.4, tone: "hi", crease: "lo", material: "brass", details: { seams: [RUN.z + H + 1.4], bolts: [{ s: RUN.z + H + 4.4, r: 0, count: 1, size: 0.5 }] } });
 }
 
 // ---------- oil pan ----------
@@ -321,13 +373,14 @@ const LIVE = readFileSync(join(HERE, "live.js"), "utf8").replace("__DATA__", JSO
 const body = k.plateHtml({
   fig: "Fig 2JZ",
   title: "Sei in linea, biturbo",
-  hint: "Trascina per ruotare · tocca o E: esploso · ↑↓ giri",
-  readout: "600 giri/min · 0° · scoppio cil. 1",
+  hint: "Trascina: ruota · tocca o E: esploso · ↑↓ giri",
+  readout: "900 giri/min · 0,00 bar · scoppio cil. 1",
   keys: [
     { mark: "raised", label: "Albero, bielle e pistoni: un solo manovellismo" },
     { mark: "lit", label: "Il cilindro in fase di scoppio e la sua bobina" },
+    { mark: "raised", label: "In azzurro: turbo e condotti in pressione" },
   ],
-  caption: "Un sei cilindri in linea da 3,0 litri del tipo 2JZ-GTE: alesaggio e corsa 86 × 86 mm, bielle da 142 mm, ordine di scoppio 1-5-3-6-2-4. Le sei manovelle sono sfasate di 120°, quindi un cilindro scoppia ogni terzo di giro; gli alberi a camme girano a metà velocità dell'albero motore. Il lato aspirazione del basamento è sezionato per mostrare il manovellismo; il moto è rallentato dieci volte.",
+  caption: "Un sei cilindri in linea da 3,0 litri del tipo 2JZ-GTE: alesaggio e corsa 86 × 86 mm, bielle da 142 mm, ordine di scoppio 1-5-3-6-2-4. Le sei manovelle sono sfasate di 120°, quindi un cilindro scoppia ogni terzo di giro; gli alberi a camme girano a metà velocità dell'albero motore. Sovralimentazione con due turbo sequenziali: il primo inizia a spingere verso 1.800 giri, il secondo entra verso 4.000; l'aria compressa passa dall'intercooler frontale alla farfalla, fino a circa 0,8 bar (valori di serie indicativi). Il lato aspirazione del basamento è sezionato per mostrare il manovellismo; il moto è rallentato cinquanta volte.",
   body: `<style>${CSS}</style>${stage}`,
 });
 const page = k.pageHtml({ title: "Motore sei in linea biturbo (tipo 2JZ)", theme, body, script: turnScript() + (verify ? `window.__isoVerify = ${JSON.stringify(out.verify)};\n` : "") + LIVE, width: 720 });
