@@ -32,7 +32,11 @@ export const CAM_NOSE = CAM_LIFT + 1.6;
 export const CAM_SHAFT_R = 2;
 export const CAM_Z = HEAD_TOP + CAM_NOSE + 0.5;
 export const CAM_PULLEY_R = 6.6;
-export const EXPLODE = { cover: 20, head: 24, boost: 26, exlow: 16, intake: 30, exhaust: 30, pan: 18 };
+export const EXPLODE = { damper: 12, belt: 6.7, cover: 20, head: 24, boost: 26, exlow: 16, intake: 30, exhaust: 30, pan: 18 };
+// timing belt: toothed crank pulley (half the cam pulley, so the cams turn at half speed) and two idlers
+export const CRANK_PULLEY_R = CAM_PULLEY_R / 2 + 0.3;
+export const IDLER_R = 2.8;
+export const IDLERS = [{ name: "idler.t", y: 9.4, z: 30 }, { name: "idler.i", y: -9.5, z: 44 }];
 // valve timing: the lobe nose points straight down at peak lift
 const D = Math.PI / 180;
 export const camPhase = (i, side) => {
@@ -61,6 +65,12 @@ export function follow(values) {
     out[`piston${i + 1}`] = pinZ(t) - pinZ(t0);
     out[`rod${i + 1}`] = (lean(t0) - lean(t)) / D;
   }
+  // the idlers are driven by the belt: they turn crank-pulley radius / idler radius times as fast
+  const idle = ((((crank * 3.6) / 2.8) % 360) + 360) % 360;
+  out["idler.t"] = idle;
+  out["idler.i"] = idle;
+  out.damper = 12 * ramp(0, 0.15);
+  out.belt = 6.7 * ramp(0.03, 0.2);
   out.cover = 20 * ramp(0, 0.35);
   out.head = 24 * ramp(0.2, 0.6);
   out.boost = 26 * ramp(0.3, 0.55);

@@ -78,6 +78,9 @@ const exhaust = T.group("exhaust", { parent: head, slide: { direction: [0, -1, 0
 const exlow = T.group("exlow", { parent: engine, slide: { direction: [0, 0, -1], travel: EX.exlow } });
 const boost = T.group("boost", { parent: head, slide: { direction: [0, 0, 1], travel: EX.boost } });
 const pan = T.group("pan", { parent: engine, slide: { direction: [0, 0, -1], travel: EX.pan } });
+const damper = T.group("damper", { parent: crank, slide: { direction: [-1, 0, 0], travel: EX.damper } });
+const belt = T.group("belt", { parent: head, slide: { direction: [-1, 0, 0], travel: EX.belt } });
+const idlers = M.IDLERS.map((d) => T.group(d.name, { parent: engine, hinge: { point: [0, d.y, d.z], axis: [1, 0, 0], range: [0, 360] } }));
 const live = T.layer("engine");
 T.stack(["back", "engine"]);
 
@@ -172,10 +175,43 @@ for (let i = 0; i < CYL.length; i++) {
 }
 // front snout and damper pulley, rear flange and flywheel
 const SNOUT = [XL - 3.6 - 9, XL - 3.6];
-T.round({ name: "crank.snout", ...C, F: X(0, 0, 0), s0: SNOUT[0], s1: SNOUT[1], r: 3.2, tone: "hi", material: "steel" });
-T.round({ name: "crank.damper", ...C, F: X(0, 0, 0), s0: SNOUT[0] - 5.5, s1: SNOUT[0], r: 10.5, tone: "mid", crease: "lo", material: "gunmetal", details: { seams: [SNOUT[0] - 4.2, SNOUT[0] - 3.4, SNOUT[0] - 2.3, SNOUT[0] - 1.3], bolts: [{ s: SNOUT[0] - 5.5, r: 4.2, count: 4, size: 0.5, tone: "mid" }] } });
+// timing belt plane, shared by the crank pulley, both cam pulleys and the idlers
+const BELT = { x0: XL - 9.6, x1: XL - 5.6 };
+T.round({ name: "crank.snout", ...C, F: X(0, 0, 0), s0: BELT.x1, s1: SNOUT[1], r: 3.2, tone: "hi", material: "steel" });
+T.round({ name: "crank.timing", ...C, F: X(0, 0, 0), s0: BELT.x0, s1: BELT.x1, r: M.CRANK_PULLEY_R, tone: "mid", crease: "lo", material: "gunmetal", details: { ribs: { s0: BELT.x0 + 0.4, s1: BELT.x1 - 0.4, count: 24, seams: true, tone: "lo" } } });
+T.round({ name: "crank.snout.front", ...C, F: X(0, 0, 0), s0: SNOUT[0], s1: BELT.x0, r: 3.2, tone: "hi", material: "steel" });
+T.round({ name: "crank.damper", group: damper, layer: live, F: X(0, 0, 0), s0: SNOUT[0] - 5.5, s1: SNOUT[0], r: 10.5, tone: "mid", crease: "lo", material: "gunmetal", details: { seams: [SNOUT[0] - 4.2, SNOUT[0] - 3.4, SNOUT[0] - 2.3, SNOUT[0] - 1.3], bolts: [{ s: SNOUT[0] - 5.5, r: 4.2, count: 4, size: 0.5, tone: "mid" }] } });
 const FLY = [XR + 3.6, XR + 3.6 + 3];
 T.round({ name: "crank.flywheel", ...C, F: X(0, 0, 0), s0: FLY[0], s1: FLY[1], r: 28, tone: "mid", crease: "lo", material: "steel", details: { ribs: { s0: FLY[0] + 0.4, s1: FLY[1] - 0.4, count: 96, seams: true, tone: "lo" }, bolts: [{ s: FLY[1], r: 7, count: 8, size: 0.5, tone: "mid" }, { s: FLY[1], r: 21, count: 6, size: 0.5, tone: "lo" }] } });
+
+// ---------- timing belt ----------
+// One toothed belt drives both camshafts from the crank, as on the original: crank pulley → tensioner
+// (intake side) → intake cam → exhaust cam → idler (exhaust side) → back to the crank. The plastic
+// timing covers are left off so the drive shows. Each straight run is a thin slab tangent to the two
+// pulleys it joins; the idlers turn with the belt. In the explode the damper comes off the snout first,
+// then the belt slides forward off its pulleys and rises with the head.
+{
+  for (const [i, d] of M.IDLERS.entries()) {
+    T.round({ name: `${d.name}.pulley`, group: idlers[i], layer: live, F: X(0, d.y, d.z), s0: BELT.x0, s1: BELT.x1, r: M.IDLER_R, tone: "hi", crease: "lo", material: "steel", details: { seams: [BELT.x0 + 0.6, BELT.x1 - 0.6], bolts: [{ s: BELT.x0, r: 0, count: 1, size: 0.55 }, { s: BELT.x0, r: 1.5, count: 6, size: 0.3, tone: "lo" }] } });
+    T.round({ name: `${d.name}.stub`, ...E, F: X(0, d.y, d.z), s0: BELT.x1, s1: XL - 3.2, r: 1.3, tone: "mid", material: "steel" });
+  }
+  const loop = [[0, 0, M.CRANK_PULLEY_R], [M.IDLERS[0].y, M.IDLERS[0].z, M.IDLER_R], [M.CAM_Y, M.CAM_Z, M.CAM_PULLEY_R], [-M.CAM_Y, M.CAM_Z, M.CAM_PULLEY_R], [M.IDLERS[1].y, M.IDLERS[1].z, M.IDLER_R]];
+  const TH = 0.7;
+  for (let k = 0; k < loop.length; k++) {
+    const [ay, az, ar] = loop[k];
+    const [by, bz, br] = loop[(k + 1) % loop.length];
+    const L = Math.hypot(by - ay, bz - az);
+    const d = [(by - ay) / L, (bz - az) / L];
+    const right = [d[1], -d[0]]; // the loop runs anticlockwise in (y, z), so outside is to the right
+    const c = (ar - br) / L;
+    const sn = Math.sqrt(1 - c * c);
+    const n = [d[0] * c + right[0] * sn, d[1] * c + right[1] * sn];
+    const pa = [ay + (ar + 0.03) * n[0], az + (ar + 0.03) * n[1]];
+    const pb = [by + (br + 0.03) * n[0], bz + (br + 0.03) * n[1]];
+    const poly = hull2([pa, pb, [pb[0] + TH * n[0], pb[1] + TH * n[1]], [pa[0] + TH * n[0], pa[1] + TH * n[1]]]);
+    T.prism({ name: `belt.run.${k + 1}`, group: belt, layer: live, F: X(BELT.x0 + 0.4, 0, 0), polygon: poly, s0: 0, s1: BELT.x1 - BELT.x0 - 0.8, tone: "lo", crease: "lo", material: "rubber", bevel: 0.15 });
+  }
+}
 
 // ---------- pistons and rods ----------
 for (let i = 0; i < CYL.length; i++) {
@@ -222,7 +258,8 @@ for (const [name, g, y] of [["in", camIn, M.CAM_Y], ["ex", camEx, -M.CAM_Y]]) {
       T.prism({ name: `cam.${name}.lobe.${i + 1}.${dx < 0 ? "a" : "b"}`, ...CG, F: X(CYL[i] + dx, y, M.CAM_Z), polygon: egg, s0: 0, s1: 3.2, tone: "hi", crease: "lo", material: "chrome", bevel: 0.2 });
     }
   }
-  T.round({ name: `cam.${name}.pulley`, ...CG, F: X(0, y, M.CAM_Z), s0: HEAD.x0 - 5.2, s1: HEAD.x0 - 1.2, r: M.CAM_PULLEY_R, tone: "mid", crease: "lo", material: "gunmetal", details: { ribs: { s0: HEAD.x0 - 4.8, s1: HEAD.x0 - 1.6, count: 44, seams: true, tone: "lo" }, bolts: [{ s: HEAD.x0 - 5.2, r: 0, count: 1, size: 0.6 }, { s: HEAD.x0 - 5.2, r: 3.4, count: 5, size: 0.45, tone: "lo" }] } });
+  T.round({ name: `cam.${name}.pulley`, ...CG, F: X(0, y, M.CAM_Z), s0: BELT.x0, s1: BELT.x1, r: M.CAM_PULLEY_R, tone: "mid", crease: "lo", material: "gunmetal", details: { ribs: { s0: BELT.x0 + 0.4, s1: BELT.x1 - 0.4, count: 44, seams: true, tone: "lo" }, bolts: [{ s: BELT.x0, r: 0, count: 1, size: 0.6 }, { s: BELT.x0, r: 3.4, count: 5, size: 0.45, tone: "lo" }] } });
+  if (BELT.x1 < HEAD.x0 - 1.2) T.round({ name: `cam.${name}.nose`, ...CG, F: X(0, y, M.CAM_Z), s0: BELT.x1, s1: HEAD.x0 - 1.2, r: M.CAM_SHAFT_R, tone: "hi", material: "chrome" });
 }
 // cam bearing caps (on the head), one between each pair of cylinders
 for (const [name, y] of [["in", M.CAM_Y], ["ex", -M.CAM_Y]]) {
@@ -255,15 +292,32 @@ T.round({ name: "cover.filler", ...CV, F: Z(CYL[4] + 11, M.CAM_Y + 2.4), s0: COV
 
 // ---------- intake: runners and plenum on the cutaway side ----------
 const IN = { group: intake, layer: live };
-const PLENUM = { y: HEAD.y + 12.5, z: HEAD.z1 - 5.2, r: 6.4 };
-const RUN_Z = PLENUM.z;
-T.prism({ name: "intake.flange", ...IN, F: X(HEAD.x0 + 2, 0, 0), polygon: rect(HEAD.y, HEAD.z0 + 3, HEAD.y + 1.6, HEAD.z1 - 2), s0: 0, s1: HEAD.x1 - HEAD.x0 - 4, tone: "mid", material: "steel", bevel: 0.3 });
+// As on the original the plenum sits high, level with the cam cover, and the six runners climb to it
+// from the head ports; each runner leaves an angled port stub on the manifold flange.
+const PLENUM = { y: HEAD.y + 10, z: M.HEAD_TOP + 6, r: 6.4 };
+const FLANGE_Y = HEAD.y + 1.6;
+T.prism({ name: "intake.flange", ...IN, F: X(HEAD.x0 + 2, 0, 0), polygon: rect(HEAD.y, HEAD.z0 + 3, FLANGE_Y, HEAD.z1 - 2), s0: 0, s1: HEAD.x1 - HEAD.x0 - 4, tone: "mid", material: "steel", bevel: 0.3, details: { dots: CYL.flatMap((x) => [-1, 1].map((s) => ({ at: [x + s * 5 - HEAD.x0 - 2, FLANGE_Y, HEAD.z0 + 4.6], normal: [0, 1, 0], size: 0.45 }))) } });
+const RUNNER_R = 2.9;
 for (let i = 0; i < CYL.length; i++) {
-  const from = [CYL[i], HEAD.y + 1.6, RUN_Z];
+  const sz = HEAD.z0 + 7.4;
+  const hw = RUNNER_R + 0.4;
+  // the port face is square to the runner, which aims at the plenum's axis from the face centre
+  let sy = FLANGE_Y + 3;
+  let p = [1, 0];
+  for (let it = 0; it < 20; it++) {
+    const dyz = G.unit3([0, PLENUM.y - sy, PLENUM.z - sz]);
+    p = [dyz[2], -dyz[1]]; // perpendicular to the runner in (y, z)
+    sy = FLANGE_Y + 0.8 + hw * Math.abs(p[0]);
+  }
+  const S = [sy, sz];
+  const q1 = [S[0] + hw * p[0], S[1] + hw * p[1]];
+  const q2 = [S[0] - hw * p[0], S[1] - hw * p[1]];
+  T.prism({ name: `intake.port.${i + 1}`, ...IN, F: X(CYL[i] - 3.7, 0, 0), polygon: hull2([[FLANGE_Y, q1[1]], q1, q2, [FLANGE_Y, q2[1]]]), s0: 0, s1: 7.4, tone: "hi", crease: "lo", material: "steel", bevel: 0.25 });
+  const from = [CYL[i], S[0], S[1]];
   const centre = [CYL[i], PLENUM.y, PLENUM.z];
   const dir = G.unit3(G.sub3(centre, from));
   const length = G.len3(G.sub3(centre, from)) - PLENUM.r - 0.05;
-  T.round({ name: `intake.runner.${i + 1}`, ...IN, F: FR(from, dir, [1, 0, 0]), s0: 0, s1: length, r: 2.9, tone: "hi", crease: "lo", material: "steel", details: { seams: [1.2] } });
+  T.round({ name: `intake.runner.${i + 1}`, ...IN, F: FR(from, dir, [1, 0, 0]), s0: 0, s1: length, r: RUNNER_R, tone: "hi", crease: "lo", material: "steel", details: { seams: [1.2] } });
 }
 T.round({ name: "intake.plenum", ...IN, F: X(0, PLENUM.y, PLENUM.z), s0: HEAD.x0 + 4, s1: HEAD.x1 - 6, r: PLENUM.r, ends: ["flat", "flat"], tone: "hi", crease: "lo", material: "steel", details: { seams: [HEAD.x0 + 7, HEAD.x1 - 9] } });
 T.round({ name: "intake.throttle", ...IN, F: X(0, PLENUM.y, PLENUM.z), s0: HEAD.x0 - 6, s1: HEAD.x0 + 4, r: 4.2, tone: "mid", crease: "lo", material: "gunmetal", details: { seams: [HEAD.x0 - 4] } });
@@ -440,7 +494,7 @@ const body = k.plateHtml({
     { mark: "lit", label: "Il cilindro in fase di scoppio e la sua bobina" },
     { mark: "raised", label: "In azzurro: turbo e condotti in pressione" },
   ],
-  caption: "Un sei cilindri in linea da 3,0 litri del tipo 2JZ-GTE: alesaggio e corsa 86 × 86 mm, bielle da 142 mm, ordine di scoppio 1-5-3-6-2-4. Le sei manovelle sono sfasate di 120°, quindi un cilindro scoppia ogni terzo di giro; gli alberi a camme girano a metà velocità dell'albero motore. Sovralimentazione con due turbo sequenziali: il primo inizia a spingere verso 1.800 giri, il secondo entra verso 4.000; l'aria entra dalla presa, passa il filtro e il debimetro e si divide verso i due compressori; compressa, attraversa l'intercooler frontale e arriva alla farfalla, fino a circa 0,8 bar (valori di serie indicativi). I gas di scarico escono dalle turbine nei downpipe, si uniscono e passano catalizzatore e silenziatore prima del terminale. Il lato aspirazione del basamento è sezionato per mostrare il manovellismo; il moto è rallentato cinquanta volte.",
+  caption: "Un sei cilindri in linea da 3,0 litri del tipo 2JZ-GTE: alesaggio e corsa 86 × 86 mm, bielle da 142 mm, ordine di scoppio 1-5-3-6-2-4. Le sei manovelle sono sfasate di 120°, quindi un cilindro scoppia ogni terzo di giro; gli alberi a camme girano a metà velocità dell'albero motore, trascinati da una cinghia dentata con tendicinghia e rullo di rinvio (i carter della distribuzione sono tolti per mostrarla). Il collettore d'aspirazione ha il plenum alto, accanto al coperchio punterie, con sei condotti che salgono dalla testata. Sovralimentazione con due turbo sequenziali: il primo inizia a spingere verso 1.800 giri, il secondo entra verso 4.000; l'aria entra dalla presa, passa il filtro e il debimetro e si divide verso i due compressori; compressa, attraversa l'intercooler frontale e arriva alla farfalla, fino a circa 0,8 bar (valori di serie indicativi). I gas di scarico escono dalle turbine nei downpipe, si uniscono e passano catalizzatore e silenziatore prima del terminale. Il lato aspirazione del basamento è sezionato per mostrare il manovellismo; il moto è rallentato cinquanta volte.",
   body: `<style>${CSS}</style>${stage}`,
 });
 const page = k.pageHtml({ title: "Motore sei in linea biturbo (tipo 2JZ)", theme, body, script: turnScript() + (verify ? `window.__isoVerify = ${JSON.stringify(out.verify)};\n` : "") + LIVE, width: 720 });

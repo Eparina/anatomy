@@ -79,7 +79,7 @@ let skip = false;
 // charge air under pressure: the boost run and each working compressor take a cool tint
 const BOOST_ONE = ["turbo.1.cold", "turbo.1.outlet", "boost.riser.1", "boost.elbow.1"];
 const BOOST_TWO = ["turbo.2.cold", "turbo.2.outlet", "boost.riser.2", "boost.elbow.2", "boost.pipe.mid"];
-const BOOST_RUN = ["boost.pipe.front", "boost.elbow.corner", "boost.pipe.in", "boost.ic.tank.a", "boost.ic.core", "boost.ic.tank.b", "boost.pipe.out", "boost.elbow.throttle", "boost.pipe.throttle"];
+const BOOST_RUN = ["boost.pipe.front", "boost.elbow.corner", "boost.pipe.in", "boost.ic.tank.a", "boost.ic.core", "boost.ic.tank.b", "boost.pipe.out", "boost.elbow.throttle", "boost.pipe.throttle", "intake.throttle", "intake.plenum", ...[1, 2, 3, 4, 5, 6].map((i) => `intake.runner.${i}`)];
 let pressed = "";
 const tint = () => {
   const on = explode.x < 0.02 && boostAt(rpm) > 0.25;
